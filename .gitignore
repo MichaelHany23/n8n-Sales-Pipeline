@@ -1,0 +1,22 @@
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# n8n local data & backups
+.n8n/
+*.sqlite
+*.db
+
+# Node / tooling
+node_modules/
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
