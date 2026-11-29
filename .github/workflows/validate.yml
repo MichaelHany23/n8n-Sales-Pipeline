@@ -1,0 +1,64 @@
+name: Validate Workflow & Repository
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate JSON files & n8n workflow schema
+        run: |
+          python - <<'EOF'
+          import json
+          import pathlib
+          import sys
+
+          root = pathlib.Path(".")
+          json_files = list(root.rglob("*.json"))
+          if not json_files:
+              print("No JSON files found.")
+              sys.exit(1)
+
+          for path in json_files:
+              with path.open("r", encoding="utf-8") as f:
+                  data = json.load(f)
+              print(f"Valid JSON: {path}")
+
+              # Validate n8n workflow structure for root workflow files
+              if path.parent == root:
+                  required_keys = {"name", "nodes", "connections", "settings"}
+                  missing = required_keys - set(data.keys())
+                  if missing:
+                      print(f"ERROR: {path} missing workflow keys: {missing}")
+                      sys.exit(1)
+                  if not isinstance(data["nodes"], list) or len(data["nodes"]) == 0:
+                      print(f"ERROR: {path} must contain at least one node.")
+                      sys.exit(1)
+                  for node in data["nodes"]:
+                      for nk in ("id", "name", "type"):
+                          if nk not in node:
+                              print(f"ERROR: Node in {path} missing '{nk}': {node}")
+                              sys.exit(1)
+                  print(f"Valid n8n workflow schema: {path} ({len(data['nodes'])} nodes)")
+          EOF
+
+      - name: Check for committed .env files
+        run: |
+          if [ -f ".env" ]; then
+            echo "ERROR: .env file must not be committed to the repository."
+            exit 1
+          fi
+          echo "No .env file committed."
